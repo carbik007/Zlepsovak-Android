@@ -24,7 +24,7 @@ jobs:
           "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
       - uses: gradle/actions/setup-gradle@v5
         with:
-          gradle-version: '8.13'
+          gradle-version: '8.14.3'
       - name: Android Lint
         run: gradle :app:lintDebug --no-daemon
       - name: Upload Lint report
