@@ -58,3 +58,11 @@ Vyžaduje Google Play Services a dostupný modul Google Code Scanner. Výsledek 
 - Adds full app configuration dependency report to the existing GitHub diagnostic artifact.
 - Keeps Gradle 8.14.3 and dependency submission enabled. GitHub may still report dependencies from its own injected plugin or other snapshots; compare the new reports before dismissing any alerts.
 - Validate with lintDebug, assembleDebug and dependency graph workflow before tagging v1.3.10.
+
+
+## 1.3.11 – Internal Dependencies Security Fix
+
+- versionCode 16; targets the 12 internal UTP configurations and Kotlin Bouncy Castle configuration.
+- Fixes lowercase() Gradle script compilation issue from 1.3.10.
+- Adds selected-security-versions.txt to diagnostic artifact; reports unresolved dependencies as well.
+- No runtime dependency or UI changes. Build and Dependabot results require verification.

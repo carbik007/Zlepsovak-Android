@@ -6,8 +6,8 @@ android {
         applicationId = "cz.zlepsovak.webapp"
         minSdk = 23
         targetSdk = 36
-        versionCode = 15
-        versionName = "1.3.10"
+        versionCode = 16
+        versionName = "1.3.11"
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 }
@@ -25,7 +25,9 @@ configurations.configureEach {
     val configName = name.lowercase()
     if (configName.startsWith("utp") || configName.startsWith("androidtest") ||
         configName.contains("androidtest") || configName.startsWith("lint") ||
-        configName.startsWith("unifiedtestplatform")) {
+        configName.startsWith("unifiedtestplatform") ||
+        configName.startsWith("_internal-unified-test-platform-") ||
+        configName == "kotlinbouncycastleconfiguration") {
         resolutionStrategy.eachDependency {
             when {
                 requested.group == "org.bouncycastle" && requested.name.endsWith("-jdk18on") -> useVersion("1.85")
@@ -33,6 +35,32 @@ configurations.configureEach {
                 requested.group == "com.google.protobuf" && requested.name in setOf("protobuf-java", "protobuf-kotlin", "protobuf-javalite", "protobuf-kotlin-lite") && requested.version?.startsWith("3.") == true -> useVersion("3.25.5")
                 requested.group == "io.netty" && requested.name.startsWith("netty-") && requested.version?.startsWith("4.1.") == true -> useVersion("4.1.139.Final")
                 requested.group == "org.jdom" && requested.name == "jdom2" -> useVersion("2.0.6.1")
+            }
+        }
+    }
+}
+
+// Diagnostic only: report actual selected modules and unresolved dependencies.
+tasks.register("securityResolvedVersions") {
+    group = "verification"
+    doLast {
+        val watched = setOf("org.bouncycastle", "io.netty", "com.google.guava", "com.google.protobuf", "org.jdom")
+        val targets = configurations.filter {
+            val n = it.name.lowercase()
+            it.isCanBeResolved && (n.startsWith("_internal-unified-test-platform-") ||
+                n == "kotlinbouncycastleconfiguration" || n == "debugruntimeclasspath" || n == "releaseruntimeclasspath")
+        }.sortedBy { it.name }
+        println("Configurations checked: ${targets.size}")
+        for (configuration in targets) {
+            println("=== ${configuration.name} ===")
+            val result = configuration.incoming.resolutionResult
+            val modules = result.allComponents.mapNotNull {
+                it.id as? org.gradle.api.artifacts.component.ModuleComponentIdentifier
+            }.filter { it.group in watched }.map { "${it.group}:${it.module}:${it.version}" }.distinct().sorted()
+            if (modules.isEmpty()) println("No watched modules selected")
+            modules.forEach { println(it) }
+            result.allDependencies.filterIsInstance<org.gradle.api.artifacts.result.UnresolvedDependencyResult>().forEach {
+                println("UNRESOLVED: ${it.requested.displayName}: ${it.failure.message}")
             }
         }
     }
