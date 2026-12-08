@@ -29,14 +29,14 @@ jobs:
         run: gradle :app:lintDebug --no-daemon
       - name: Upload Lint report
         if: always()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: Android-Lint-report
           path: app/build/reports/lint-results-debug.*
           if-no-files-found: warn
       - name: Build Debug APK
         run: gradle :app:assembleDebug --no-daemon
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: Zlepsovak-debug
           path: app/build/outputs/apk/debug/*.apk
@@ -68,7 +68,7 @@ jobs:
           EXPECTED="${GITHUB_REF_NAME#v}"
           echo "APK version: $ACTUAL; expected: $EXPECTED"
           test -n "$ACTUAL" && test "$ACTUAL" = "$EXPECTED"
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: startsWith(github.ref, 'refs/tags/v')
         with:
           name: Zlepsovak-release

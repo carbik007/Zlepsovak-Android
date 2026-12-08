@@ -38,7 +38,7 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/dependency-graph/sbom" > security-reports/github-sbom.json
       - name: Upload security diagnostics
         if: always()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: Zlepsovak-security-diagnostics
           path: security-reports/
