@@ -63,7 +63,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var refresh: SwipeRefreshLayout
     private val updateRepo = "carbik007/Zlepsovak-Android"
     private val checkingUpdate = AtomicBoolean(false)
-    private val currentVersion: String by lazy { packageManager.getPackageInfo(packageName, 0).versionName ?: "1.3.3" }
+    private val currentVersion: String by lazy { packageManager.getPackageInfo(packageName, 0).versionName ?: "1.3.4" }
     private val home = "https://www.zlepsovak.cz"
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -300,11 +300,13 @@ class MainActivity : AppCompatActivity() {
         val labels = arrayOf("Zobrazovat systémové lišty", "Zapamatovat poslední stránku", "Automaticky kontrolovat aktualizace")
         val keys = arrayOf("bars", "resume", "updates")
         val values = BooleanArray(3) { prefs.getBoolean(keys[it], it != 0) }
-        AlertDialog.Builder(this).setTitle("Nastavení • $currentVersion").setMultiChoiceItems(labels, values) { _, i, checked -> values[i] = checked }
+        val last = prefs.getLong("lastUpdateCheck", 0L)
+        val checkedAt = if (last == 0L) "Zatím neproběhla" else java.text.DateFormat.getDateTimeInstance().format(java.util.Date(last))
+        AlertDialog.Builder(this).setTitle("Nastavení • $currentVersion\nPoslední úspěšná kontrola: $checkedAt").setMultiChoiceItems(labels, values) { _, i, checked -> values[i] = checked }
             .setPositiveButton("Uložit") { _, _ -> keys.forEachIndexed { i,k -> prefs.edit().putBoolean(k,values[i]).apply() }; hideBars(); ViewCompat.requestApplyInsets(web.rootView) }
             .setNegativeButton("Zrušit", null).show()
     }
-    private fun showUpdateDialog(latest: String, url: String) {
+    private fun showUpdateDialog(latest: String, url: String, notes: String) {
         val dialog = AlertDialog.Builder(this).create()
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -324,6 +326,10 @@ class MainActivity : AppCompatActivity() {
         versions.addView(label("Nová verze: $latest", 21f, 0xFF65D990.toInt(), true))
         panel.addView(versions, LinearLayout.LayoutParams(-1,-2).apply { topMargin = dp(18); bottomMargin = dp(14) })
         panel.addView(label("Stáhněte nové APK a potvrďte instalaci v Androidu.", 15f, Color.WHITE))
+        if (notes.isNotBlank()) {
+            panel.addView(label("Co je nového", 17f, Color.WHITE, true).apply { setPadding(0, dp(14), 0, dp(6)) })
+            panel.addView(label(notes.take(4000), 14f, 0xFFB8BBC3.toInt()))
+        }
         fun action(title: String, color: Int, callback: () -> Unit) {
             panel.addView(label(title, 16f, Color.WHITE, true).apply {
                 gravity = Gravity.CENTER; minimumHeight = dp(52); setPadding(dp(8),dp(8),dp(8),dp(8))
@@ -375,11 +381,13 @@ class MainActivity : AppCompatActivity() {
                     val asset = assets.optJSONObject(i)
                     asset?.optString("name") == "Zlepsovak.apk" && asset?.optString("browser_download_url") == expected
                 }
+                val notes = data.optString("body", "").takeUnless { it == "null" } ?: ""
+                prefs.edit().putLong("lastUpdateCheck", System.currentTimeMillis()).apply()
                 runOnUiThread {
                     if (!isFinishing && !isDestroyed) {
                         if (newer && hasApk) {
-                            showUpdateDialog(tag.removePrefix("v"), expected)
-                        } else if (manual) toast(if (newer) "Nová verze zatím nemá instalační APK" else "Aplikace je aktuální ($currentVersion)")
+                            showUpdateDialog(tag.removePrefix("v"), expected, notes)
+                        } else if (manual) toast(if (newer) "Nová verze zatím nemá instalační APK" else "Používáte nejnovější verzi ($currentVersion)")
                     }
                 }
             } catch (_: Exception) {
