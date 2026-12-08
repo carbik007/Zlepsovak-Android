@@ -41,3 +41,7 @@ Vyžaduje Google Play Services a dostupný modul Google Code Scanner. Výsledek 
 - Gradle 8.14.3, wrapper je součástí projektu. Použijte `./gradlew` nebo `gradlew.bat`.
 - Ověření: `gradlew.bat :app:lintDebug :app:assembleDebug` a `gradlew.bat buildEnvironment`. Zkontrolujte skutečně vybrané verze, zejména bcpg, Guava a Protobuf.
 - Po úspěšné kontrole publikujte tag v1.3.7 se stávajícím podpisovým klíčem.
+
+## 1.3.8
+- Odstraněn podnadpis Rychlé nástroje z menu ve všech jazycích.
+- Bezpečnostní nastavení 1.3.7 zachováno.

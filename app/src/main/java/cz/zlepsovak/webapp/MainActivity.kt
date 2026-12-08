@@ -217,7 +217,6 @@ class MainActivity : AppCompatActivity() {
         "Přidat do oblíbených" to listOf("Pridať do obľúbených", "Dodaj do ulubionych", "Zu Favoriten hinzufügen", "Add to favorites"),
         "Skenovat EAN" to listOf("Skenovať EAN", "Skanuj EAN", "EAN scannen", "Scan EAN"),
         "Zkontrolovat aktualizace" to listOf("Skontrolovať aktualizácie", "Sprawdź aktualizacje", "Updates prüfen", "Check for updates"),
-        "RYCHLÉ NÁSTROJE" to listOf("RÝCHLE NÁSTROJE", "SZYBKIE NARZĘDZIA", "SCHNELLZUGRIFF", "QUICK TOOLS"),
         "PROHLÍŽENÍ" to listOf("PREHLIADANIE", "PRZEGLĄDANIE", "SURFEN", "BROWSING"),
         "NAKUPOVÁNÍ" to listOf("NAKUPOVANIE", "ZAKUPY", "EINKAUFEN", "SHOPPING"),
         "APLIKACE" to listOf("APLIKÁCIA", "APLIKACJA", "APP", "APP"),
@@ -284,7 +283,6 @@ class MainActivity : AppCompatActivity() {
         header.addView(ImageView(this).apply { setImageResource(R.drawable.logo_zlepsovak) }, LinearLayout.LayoutParams(dp(42), dp(42)))
         val heading = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12),0,0,0) }
         heading.addView(TextView(this).apply { text = "Zlepsovak.cz"; textSize = 21f; setTextColor(Color.WHITE); setTypeface(null, Typeface.BOLD) })
-        heading.addView(TextView(this).apply { text = tr("RYCHLÉ NÁSTROJE"); textSize = 11f; setTextColor(0xFFB8BBC3.toInt()) })
         header.addView(heading, LinearLayout.LayoutParams(0,-2,1f))
         header.addView(TextView(this).apply { text = "×"; textSize = 30f; gravity = Gravity.CENTER; setTextColor(Color.WHITE); contentDescription = tr("Zavřít menu"); setOnClickListener { dialog.dismiss() } }, LinearLayout.LayoutParams(dp(48),dp(48)))
         panel.addView(header)
