@@ -18,8 +18,6 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.barcode.common.Barcode
-import com.google.firebase.FirebaseApp
-import com.google.firebase.FirebaseOptions
 import org.json.JSONObject
 import java.net.URL
 import java.net.HttpURLConnection
@@ -63,21 +61,23 @@ class MainActivity : AppCompatActivity() {
     private lateinit var refresh: SwipeRefreshLayout
     private val updateRepo = "carbik007/Zlepsovak-Android"
     private val checkingUpdate = AtomicBoolean(false)
-    private val currentVersion: String by lazy { packageManager.getPackageInfo(packageName, 0).versionName ?: "1.3.4" }
-    private val home = "https://www.zlepsovak.cz"
+    private val currentVersion: String by lazy { packageManager.getPackageInfo(packageName, 0).versionName ?: "1.3.5" }
+    private val base = "https://www.zlepsovak.cz"
+    private val lang get() = prefs.getString("language", "cs") ?: "cs"
+    private val home get() = "$base/$lang/"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
-        if (FirebaseApp.getApps(this).isEmpty()) {
-            val appId = getString(R.string.fcm_app_id)
-            if (appId.isNotBlank()) FirebaseApp.initializeApp(this, FirebaseOptions.Builder().setApplicationId(appId).setApiKey(getString(R.string.fcm_api_key)).setProjectId(getString(R.string.fcm_project_id)).setGcmSenderId(getString(R.string.fcm_sender_id)).build())
-        }
         WindowCompat.setDecorFitsSystemWindows(window, false)
         val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         web = WebView(this).apply {
             setBackgroundColor(Color.BLACK)
             settings.javaScriptEnabled = true
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
+            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            WebView.setWebContentsDebuggingEnabled(false)
             settings.domStorageEnabled = true
             settings.useWideViewPort = true
             settings.loadWithOverviewMode = true
@@ -102,13 +102,13 @@ class MainActivity : AppCompatActivity() {
             visibility = View.GONE
             isClickable = true
             addView(TextView(this@MainActivity).apply {
-                text = "Stránku se nepodařilo načíst. Zkontrolujte připojení k internetu."
+                text = tr("Stránku se nepodařilo načíst. Zkontrolujte připojení k internetu.")
                 setTextColor(Color.WHITE)
                 gravity = Gravity.CENTER
                 setPadding(24, 24, 24, 24)
             })
             addView(Button(this@MainActivity).apply {
-                text = "Zkusit znovu"
+                text = tr("Zkusit znovu")
                 setOnClickListener { web.loadUrl(failedUrl ?: home) }
             })
         }
@@ -125,7 +125,7 @@ class MainActivity : AppCompatActivity() {
         val size = (112 * resources.displayMetrics.density).toInt()
         splash.addView(logo, FrameLayout.LayoutParams(size, size, Gravity.CENTER))
         val menu = ImageButton(this).apply {
-            contentDescription = "Menu aplikace"
+            contentDescription = tr("Menu aplikace")
             setImageResource(R.drawable.ic_menu_modern)
             scaleType = ImageView.ScaleType.CENTER_INSIDE
             setPadding(dp(15), dp(15), dp(15), dp(15))
@@ -156,10 +156,10 @@ class MainActivity : AppCompatActivity() {
         web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val uri = request.url
-                if (uri.scheme == "https" || uri.scheme == "http") return false
+                if (uri.scheme == "https") return false
                 if (uri.scheme in listOf("tel", "mailto")) {
                     try { startActivity(Intent(Intent.ACTION_VIEW, uri)) } catch (_: Exception) {
-                        Toast.makeText(this@MainActivity, "Odkaz nelze otevřít", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this@MainActivity, tr("Odkaz nelze otevřít"), Toast.LENGTH_SHORT).show()
                     }
                 }
                 return true
@@ -191,7 +191,7 @@ class MainActivity : AppCompatActivity() {
             val hit = web.hitTestResult
             val url = hit.extra
             if (hit.type == WebView.HitTestResult.IMAGE_TYPE && url != null && url.startsWith("https://")) {
-                AlertDialog.Builder(this).setItems(arrayOf("Zobrazit obrázek", "Uložit obrázek")) { _, i ->
+                AlertDialog.Builder(this).setItems(arrayOf(tr("Zobrazit obrázek"), tr("Uložit obrázek"))) { _, i ->
                     if (i == 0) web.loadUrl(url) else download(url, web.settings.userAgentString, null, "image/*")
                 }.show(); true
             } else false
@@ -206,6 +206,67 @@ class MainActivity : AppCompatActivity() {
             override fun handleOnBackPressed() { if (web.canGoBack()) web.goBack() else finish() }
         })
     }
+    private val translations = mapOf(
+        "Jazyk" to listOf("Jazyk", "Język", "Sprache", "Language"),
+        "Nastavení" to listOf("Nastavenia", "Ustawienia", "Einstellungen", "Settings"),
+        "Oblíbené" to listOf("Obľúbené", "Ulubione", "Favoriten", "Favorites"),
+        "Domů" to listOf("Domov", "Strona główna", "Startseite", "Home"),
+        "Obnovit" to listOf("Obnoviť", "Odśwież", "Neu laden", "Refresh"),
+        "Sdílet stránku" to listOf("Zdieľať stránku", "Udostępnij stronę", "Seite teilen", "Share page"),
+        "Sdílet" to listOf("Zdieľať", "Udostępnij", "Teilen", "Share"),
+        "Přidat do oblíbených" to listOf("Pridať do obľúbených", "Dodaj do ulubionych", "Zu Favoriten hinzufügen", "Add to favorites"),
+        "Skenovat EAN" to listOf("Skenovať EAN", "Skanuj EAN", "EAN scannen", "Scan EAN"),
+        "Zkontrolovat aktualizace" to listOf("Skontrolovať aktualizácie", "Sprawdź aktualizacje", "Updates prüfen", "Check for updates"),
+        "RYCHLÉ NÁSTROJE" to listOf("RÝCHLE NÁSTROJE", "SZYBKIE NARZĘDZIA", "SCHNELLZUGRIFF", "QUICK TOOLS"),
+        "PROHLÍŽENÍ" to listOf("PREHLIADANIE", "PRZEGLĄDANIE", "SURFEN", "BROWSING"),
+        "NAKUPOVÁNÍ" to listOf("NAKUPOVANIE", "ZAKUPY", "EINKAUFEN", "SHOPPING"),
+        "APLIKACE" to listOf("APLIKÁCIA", "APLIKACJA", "APP", "APP"),
+        "Úvodní stránka e-shopu" to listOf("Úvodná stránka e-shopu", "Strona sklepu", "Shop-Startseite", "Shop homepage"),
+        "Načíst stránku znovu" to listOf("Načítať stránku znova", "Wczytaj ponownie", "Seite neu laden", "Reload page"),
+        "Odeslat aktuální odkaz" to listOf("Odoslať aktuálny odkaz", "Wyślij aktualny link", "Aktuellen Link senden", "Send current link"),
+        "Uložit aktuální stránku" to listOf("Uložiť aktuálnu stránku", "Zapisz stronę", "Aktuelle Seite speichern", "Save current page"),
+        "Zobrazit uložené stránky" to listOf("Zobraziť uložené stránky", "Pokaż zapisane strony", "Gespeicherte Seiten anzeigen", "Show saved pages"),
+        "Vyhledat produkt fotoaparátem" to listOf("Vyhľadať produkt fotoaparátom", "Znajdź produkt aparatem", "Produkt per Kamera suchen", "Find product with camera"),
+        "Nová verze na GitHubu" to listOf("Nová verzia na GitHube", "Nowa wersja na GitHubie", "Neue Version auf GitHub", "New version on GitHub"),
+        "Přizpůsobit aplikaci" to listOf("Prispôsobiť aplikáciu", "Dostosuj aplikację", "App anpassen", "Customize app"),
+        "Zobrazovat systémové lišty" to listOf("Zobrazovať systémové lišty", "Pokaż paski systemowe", "Systemleisten anzeigen", "Show system bars"),
+        "Zapamatovat poslední stránku" to listOf("Zapamätať poslednú stránku", "Zapamiętaj ostatnią stronę", "Letzte Seite merken", "Remember last page"),
+        "Automaticky kontrolovat aktualizace" to listOf("Automaticky kontrolovať aktualizácie", "Automatycznie sprawdzaj aktualizacje", "Automatisch nach Updates suchen", "Automatically check updates"),
+        "Aktuální verze" to listOf("Aktuálna verzia", "Aktualna wersja", "Aktuelle Version", "Current version"),
+        "Poslední úspěšná kontrola" to listOf("Posledná úspešná kontrola", "Ostatnie udane sprawdzenie", "Letzte erfolgreiche Prüfung", "Last successful check"),
+        "Zatím neproběhla" to listOf("Zatiaľ neprebehla", "Jeszcze nie sprawdzono", "Noch nicht geprüft", "Not checked yet"),
+        "Uložit" to listOf("Uložiť", "Zapisz", "Speichern", "Save"),
+        "Uloženo" to listOf("Uložené", "Zapisano", "Gespeichert", "Saved"),
+        "Zrušit" to listOf("Zrušiť", "Anuluj", "Abbrechen", "Cancel"),
+        "Zavřít" to listOf("Zavrieť", "Zamknij", "Schließen", "Close"),
+        "Otevřít" to listOf("Otvoriť", "Otwórz", "Öffnen", "Open"),
+        "Odstranit" to listOf("Odstrániť", "Usuń", "Entfernen", "Remove"),
+        "Odstranit stránku?" to listOf("Odstrániť stránku?", "Usunąć stronę?", "Seite entfernen?", "Remove page?"),
+        "Žádné oblíbené stránky" to listOf("Žiadne obľúbené stránky", "Brak ulubionych stron", "Keine Favoriten", "No favorites"),
+        "Dostupná aktualizace" to listOf("Dostupná aktualizácia", "Dostępna aktualizacja", "Update verfügbar", "Update available"),
+        "Co je nového" to listOf("Čo je nové", "Co nowego", "Was ist neu", "What's new"),
+        "Stáhnout aktualizaci" to listOf("Stiahnuť aktualizáciu", "Pobierz aktualizację", "Update herunterladen", "Download update"),
+        "Později" to listOf("Neskôr", "Później", "Später", "Later"),
+        "Stáhněte nové APK a potvrďte instalaci v Androidu." to listOf("Stiahnite nové APK a potvrďte inštaláciu.", "Pobierz APK i potwierdź instalację.", "APK herunterladen und Installation bestätigen.", "Download the APK and confirm installation."),
+        "Zkusit znovu" to listOf("Skúsiť znova", "Spróbuj ponownie", "Erneut versuchen", "Try again"),
+        "Stránku se nepodařilo načíst. Zkontrolujte připojení k internetu." to listOf("Stránku sa nepodarilo načítať. Skontrolujte internet.", "Nie udało się wczytać strony. Sprawdź internet.", "Seite konnte nicht geladen werden. Internet prüfen.", "Could not load page. Check internet connection."),
+        "Skenování není dostupné" to listOf("Skenovanie nie je dostupné", "Skanowanie niedostępne", "Scannen nicht verfügbar", "Scanning unavailable"),
+        "Odkaz nelze otevřít" to listOf("Odkaz nemožno otvoriť", "Nie można otworzyć linku", "Link kann nicht geöffnet werden", "Cannot open link"),
+        "Zobrazit obrázek" to listOf("Zobraziť obrázok", "Pokaż obraz", "Bild anzeigen", "View image"),
+        "Uložit obrázek" to listOf("Uložiť obrázok", "Zapisz obraz", "Bild speichern", "Save image"),
+        "Stahování zahájeno" to listOf("Sťahovanie začalo", "Rozpoczęto pobieranie", "Download gestartet", "Download started"),
+        "Soubor nelze stáhnout" to listOf("Súbor nemožno stiahnuť", "Nie można pobrać pliku", "Datei kann nicht geladen werden", "Cannot download file"),
+        "Tento soubor nelze stáhnout" to listOf("Tento súbor nemožno stiahnuť", "Nie można pobrać tego pliku", "Diese Datei kann nicht geladen werden", "Cannot download this file"),
+        "Aktualizaci nelze ověřit" to listOf("Aktualizáciu nemožno overiť", "Nie można sprawdzić aktualizacji", "Updateprüfung fehlgeschlagen", "Cannot check update"),
+        "Kontrola aktualizací již probíhá" to listOf("Kontrola aktualizácií už prebieha", "Trwa sprawdzanie aktualizacji", "Updateprüfung läuft", "Checking for updates"),
+        "Nová verze zatím nemá instalační APK" to listOf("Nová verzia zatiaľ nemá APK", "Nowa wersja nie ma jeszcze APK", "Neue Version hat noch keine APK", "New version has no APK yet"),
+        "Používáte nejnovější verzi" to listOf("Používate najnovšiu verziu", "Używasz najnowszej wersji", "Sie verwenden die neueste Version", "You have the latest version"),
+        "Nainstalovaná verze" to listOf("Nainštalovaná verzia", "Zainstalowana wersja", "Installierte Version", "Installed version"),
+        "Nová verze" to listOf("Nová verzia", "Nowa wersja", "Neue Version", "New version"),
+        "Menu aplikace" to listOf("Menu aplikácie", "Menu aplikacji", "App-Menü", "App menu"),
+        "Zavřít menu" to listOf("Zavrieť menu", "Zamknij menu", "Menü schließen", "Close menu"),
+    )
+    private fun tr(value: String): String = translations[value]?.getOrNull(listOf("sk","pl","de","en").indexOf(lang)) ?: value
     private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
     private fun isShop(url: String): Boolean = Uri.parse(url).let { it.scheme == "https" && it.host in listOf("www.zlepsovak.cz", "zlepsovak.cz") }
     private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
@@ -223,9 +284,9 @@ class MainActivity : AppCompatActivity() {
         header.addView(ImageView(this).apply { setImageResource(R.drawable.logo_zlepsovak) }, LinearLayout.LayoutParams(dp(42), dp(42)))
         val heading = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12),0,0,0) }
         heading.addView(TextView(this).apply { text = "Zlepsovak.cz"; textSize = 21f; setTextColor(Color.WHITE); setTypeface(null, Typeface.BOLD) })
-        heading.addView(TextView(this).apply { text = "RYCHLÉ NÁSTROJE"; textSize = 11f; setTextColor(0xFFB8BBC3.toInt()) })
+        heading.addView(TextView(this).apply { text = tr("RYCHLÉ NÁSTROJE"); textSize = 11f; setTextColor(0xFFB8BBC3.toInt()) })
         header.addView(heading, LinearLayout.LayoutParams(0,-2,1f))
-        header.addView(TextView(this).apply { text = "×"; textSize = 30f; gravity = Gravity.CENTER; setTextColor(Color.WHITE); contentDescription = "Zavřít menu"; setOnClickListener { dialog.dismiss() } }, LinearLayout.LayoutParams(dp(48),dp(48)))
+        header.addView(TextView(this).apply { text = "×"; textSize = 30f; gravity = Gravity.CENTER; setTextColor(Color.WHITE); contentDescription = tr("Zavřít menu"); setOnClickListener { dialog.dismiss() } }, LinearLayout.LayoutParams(dp(48),dp(48)))
         panel.addView(header)
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         fun section(title: String) {
@@ -245,17 +306,18 @@ class MainActivity : AppCompatActivity() {
             row.addView(TextView(this).apply { text = "›"; textSize = 24f; setTextColor(0xFFB8BBC3.toInt()) })
             list.addView(row, LinearLayout.LayoutParams(-1,-2).apply { bottomMargin = dp(6) })
         }
-        section("PROHLÍŽENÍ")
-        item("⌂", "Domů", "Úvodní stránka e-shopu") { web.loadUrl(home) }
-        item("↻", "Obnovit", "Načíst stránku znovu") { web.reload() }
-        item("↗", "Sdílet stránku", "Odeslat aktuální odkaz") { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, web.url ?: home) }, "Sdílet")) }
-        section("NAKUPOVÁNÍ")
-        item("♡", "Přidat do oblíbených", "Uložit aktuální stránku") { val url = web.url ?: home; if (isShop(url)) { val f = favorites(); f.put(url, web.title ?: url); prefs.edit().putString("favorites", f.toString()).apply(); toast("Uloženo") } }
-        item("♥", "Oblíbené", "Zobrazit uložené stránky") { showFavorites() }
-        item("▥", "Skenovat EAN", "Vyhledat produkt fotoaparátem") { scan() }
-        section("APLIKACE")
-        item("↓", "Zkontrolovat aktualizace", "Nová verze na GitHubu") { checkUpdates(true) }
-        item("⚙", "Nastavení", "Přizpůsobit aplikaci") { settingsDialog() }
+        section(tr("PROHLÍŽENÍ"))
+        item("⌂", tr("Domů"), tr("Úvodní stránka e-shopu")) { web.loadUrl(home) }
+        item("↻", tr("Obnovit"), tr("Načíst stránku znovu")) { web.reload() }
+        item("↗", tr("Sdílet stránku"), tr("Odeslat aktuální odkaz")) { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, web.url ?: home) }, tr("Sdílet"))) }
+        section(tr("NAKUPOVÁNÍ"))
+        item("♡", tr("Přidat do oblíbených"), tr("Uložit aktuální stránku")) { val url = web.url ?: home; if (isShop(url)) { val f = favorites(); f.put(url, web.title ?: url); prefs.edit().putString("favorites", f.toString()).apply(); toast(tr("Uloženo")) } }
+        item("♥", tr("Oblíbené"), tr("Zobrazit uložené stránky")) { showFavorites() }
+        item("▥", tr("Skenovat EAN"), tr("Vyhledat produkt fotoaparátem")) { scan() }
+        section(tr("APLIKACE"))
+        item("↓", tr("Zkontrolovat aktualizace"), tr("Nová verze na GitHubu")) { checkUpdates(true) }
+        item("◎", tr("Jazyk"), "Language / Sprache") { languageDialog() }
+        item("⚙", tr("Nastavení"), tr("Přizpůsobit aplikaci")) { settingsDialog() }
         val scroll = ScrollView(this).apply { isFillViewport = false; addView(list) }
         panel.addView(scroll, LinearLayout.LayoutParams(-1,0,1f))
         panel.addView(TextView(this).apply { text = "Zlepsovak.cz  •  $currentVersion"; textSize = 11f; gravity = Gravity.CENTER; setTextColor(0xFFB8BBC3.toInt()); setPadding(0,dp(10),0,0) })
@@ -271,21 +333,51 @@ class MainActivity : AppCompatActivity() {
         }
     }
     private fun favorites() = JSONObject(prefs.getString("favorites", "{}") ?: "{}")
-    private fun showFavorites() {
-        val f = favorites(); val urls = f.keys().asSequence().toList()
-        if (urls.isEmpty()) { toast("Žádné oblíbené stránky"); return }
-        AlertDialog.Builder(this).setTitle("Oblíbené").setItems(urls.map { f.optString(it) }.toTypedArray()) { _, i ->
-            AlertDialog.Builder(this).setTitle(f.optString(urls[i])).setPositiveButton("Otevřít") { _, _ -> web.loadUrl(urls[i]) }.setNegativeButton("Odstranit") { _, _ -> f.remove(urls[i]); prefs.edit().putString("favorites", f.toString()).apply() }.show()
-        }.show()
+    private fun panelDialog(title: String, content: (LinearLayout, AlertDialog) -> Unit) {
+        val dialog = AlertDialog.Builder(this).create()
+        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = rounded(0xFF17191D.toInt(),24); setPadding(dp(20),dp(20),dp(20),dp(20)) }
+        panel.addView(label(title,22f,true))
+        content(panel,dialog)
+        dialog.setView(ScrollView(this).apply { addView(panel) },0,0,0,0)
+        dialog.show()
+        dialog.window?.apply { setBackgroundDrawableResource(android.R.color.transparent); setLayout(minOf(resources.displayMetrics.widthPixels-dp(24),dp(460)),-2); setDimAmount(0.65f) }
+    }
+    private fun label(value: String, size: Float = 16f, bold: Boolean = false) = TextView(this).apply { text = value; textSize = size; setTextColor(Color.WHITE); if (bold) setTypeface(null,Typeface.BOLD); setPadding(dp(12),dp(12),dp(12),dp(12)) }
+    private fun action(panel: LinearLayout, title: String, red: Boolean = false, callback: () -> Unit) {
+        panel.addView(label(title,16f,true).apply { background = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF),rounded(if(red) 0xFFD71920.toInt() else 0xFF262930.toInt(),14),null); minimumHeight = dp(48); isFocusable = true; setOnClickListener { callback() } }, LinearLayout.LayoutParams(-1,-2).apply { topMargin = dp(8) })
+    }
+    private fun languageDialog() = panelDialog(tr("Jazyk")) { panel, dialog ->
+        listOf("cs" to "🇨🇿 Čeština", "sk" to "🇸🇰 Slovenčina", "pl" to "🇵🇱 Polski", "de" to "🇩🇪 Deutsch", "en" to "🇬🇧 English").forEach { (code,name) ->
+            action(panel, name + if(code == lang) "  ✓" else "", code == lang) {
+                prefs.edit().putString("language",code).remove("last").apply(); dialog.dismiss(); web.loadUrl(home)
+            }
+        }
+        action(panel,tr("Zrušit")) { dialog.dismiss() }
+    }
+    private fun showFavorites() = panelDialog(tr("Oblíbené")) { panel, dialog ->
+        val f = favorites(); val urls = f.keys().asSequence().filter { isShop(it) }.toList()
+        if(urls.isEmpty()) panel.addView(label(tr("Žádné oblíbené stránky")))
+        urls.forEach { url ->
+            action(panel,"♥  " + f.optString(url)) { dialog.dismiss(); panelDialog(f.optString(url)) { p,d ->
+                action(p,tr("Otevřít"),true) { d.dismiss(); web.loadUrl(url) }
+                action(p,tr("Sdílet stránku")) { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type="text/plain"; putExtra(Intent.EXTRA_TEXT,url) },tr("Sdílet"))) }
+                action(p,tr("Odstranit")) { d.dismiss(); panelDialog(tr("Odstranit stránku?")) { q,e ->
+                    action(q,tr("Odstranit"),true) { f.remove(url); prefs.edit().putString("favorites",f.toString()).apply(); e.dismiss(); showFavorites() }
+                    action(q,tr("Zrušit")) { e.dismiss(); showFavorites() }
+                } }
+                action(p,tr("Zrušit")) { d.dismiss(); showFavorites() }
+            } }
+        }
+        action(panel,tr("Zavřít")) { dialog.dismiss() }
     }
     private fun scan() {
         val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_EAN_13, Barcode.FORMAT_EAN_8, Barcode.FORMAT_UPC_A).build()
         GmsBarcodeScanning.getClient(this, options).startScan().addOnSuccessListener { code ->
-            code.rawValue?.let { web.loadUrl("$home/cs/vyhledavani?controller=search&s=" + Uri.encode(it)) }
-        }.addOnFailureListener { toast("Skenování není dostupné") }
+            code.rawValue?.let { web.loadUrl("$base/$lang/index.php?controller=search&s=" + Uri.encode(it)) }
+        }.addOnFailureListener { toast(tr("Skenování není dostupné")) }
     }
     private fun download(url: String, agent: String?, disposition: String?, mime: String?) {
-        if (!url.startsWith("https://")) { toast("Tento soubor nelze stáhnout"); return }
+        if (!url.startsWith("https://")) { toast(tr("Tento soubor nelze stáhnout")); return }
         try {
             val name = URLUtil.guessFileName(url, disposition, mime).replace(Regex("[^a-zA-Z0-9._-]"), "_")
             val req = DownloadManager.Request(Uri.parse(url)).setTitle(name).setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
@@ -293,18 +385,21 @@ class MainActivity : AppCompatActivity() {
             CookieManager.getInstance().getCookie(url)?.let { req.addRequestHeader("Cookie", it) }
             mime?.let { req.setMimeType(it) }
             req.setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, name)
-            (getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(req); toast("Stahování zahájeno")
-        } catch (_: Exception) { toast("Soubor nelze stáhnout") }
+            (getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(req); toast(tr("Stahování zahájeno"))
+        } catch (_: Exception) { toast(tr("Soubor nelze stáhnout")) }
     }
-    private fun settingsDialog() {
-        val labels = arrayOf("Zobrazovat systémové lišty", "Zapamatovat poslední stránku", "Automaticky kontrolovat aktualizace")
+    private fun settingsDialog() = panelDialog(tr("Nastavení")) { panel, dialog ->
+        val labels = arrayOf(tr("Zobrazovat systémové lišty"), tr("Zapamatovat poslední stránku"), tr("Automaticky kontrolovat aktualizace"))
         val keys = arrayOf("bars", "resume", "updates")
         val values = BooleanArray(3) { prefs.getBoolean(keys[it], it != 0) }
-        val last = prefs.getLong("lastUpdateCheck", 0L)
-        val checkedAt = if (last == 0L) "Zatím neproběhla" else java.text.DateFormat.getDateTimeInstance().format(java.util.Date(last))
-        AlertDialog.Builder(this).setTitle("Nastavení • $currentVersion\nPoslední úspěšná kontrola: $checkedAt").setMultiChoiceItems(labels, values) { _, i, checked -> values[i] = checked }
-            .setPositiveButton("Uložit") { _, _ -> keys.forEachIndexed { i,k -> prefs.edit().putBoolean(k,values[i]).apply() }; hideBars(); ViewCompat.requestApplyInsets(web.rootView) }
-            .setNegativeButton("Zrušit", null).show()
+        labels.forEachIndexed { i,title ->
+            panel.addView(android.widget.Switch(this).apply { text=tr(title); textSize=16f; setTextColor(Color.WHITE); isChecked=values[i]; setPadding(dp(12),dp(14),dp(12),dp(14)); background=rounded(0xFF262930.toInt(),14); thumbTintList=ColorStateList.valueOf(Color.WHITE); trackTintList=ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked),intArrayOf()),intArrayOf(0xFFD71920.toInt(),0xFF555555.toInt())); setOnCheckedChangeListener { _,v -> values[i]=v } },LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(8) })
+        }
+        val last=prefs.getLong("lastUpdateCheck",0L)
+        val date=if(last==0L) tr("Zatím neproběhla") else java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM,java.text.DateFormat.SHORT,java.util.Locale.forLanguageTag(lang)).format(java.util.Date(last))
+        panel.addView(label(tr("Aktuální verze")+": $currentVersion\n"+tr("Poslední úspěšná kontrola")+":\n$date"))
+        action(panel,tr("Uložit"),true) { keys.forEachIndexed { i,k -> prefs.edit().putBoolean(k,values[i]).apply() }; hideBars(); ViewCompat.requestApplyInsets(web.rootView); dialog.dismiss() }
+        action(panel,tr("Zrušit")) { dialog.dismiss() }
     }
     private fun showUpdateDialog(latest: String, url: String, notes: String) {
         val dialog = AlertDialog.Builder(this).create()
@@ -319,15 +414,15 @@ class MainActivity : AppCompatActivity() {
         }
         val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         header.addView(label("↓", 28f, Color.WHITE, true).apply { gravity = Gravity.CENTER; background = rounded(0xFFD71920.toInt(), 12) }, LinearLayout.LayoutParams(dp(48), dp(48)))
-        header.addView(label("Dostupná aktualizace", 21f, Color.WHITE, true).apply { setPadding(dp(12),0,0,0) }, LinearLayout.LayoutParams(0,-2,1f))
+        header.addView(label(tr("Dostupná aktualizace"), 21f, Color.WHITE, true).apply { setPadding(dp(12),0,0,0) }, LinearLayout.LayoutParams(0,-2,1f))
         panel.addView(header)
         val versions = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = rounded(0xFF262930.toInt(), 14); setPadding(dp(16),dp(14),dp(16),dp(14)) }
-        versions.addView(label("Nainstalovaná verze: $currentVersion", 16f, 0xFFB8BBC3.toInt()))
-        versions.addView(label("Nová verze: $latest", 21f, 0xFF65D990.toInt(), true))
+        versions.addView(label(tr("Nainstalovaná verze") + ": $currentVersion", 16f, 0xFFB8BBC3.toInt()))
+        versions.addView(label(tr("Nová verze") + ": $latest", 21f, 0xFF65D990.toInt(), true))
         panel.addView(versions, LinearLayout.LayoutParams(-1,-2).apply { topMargin = dp(18); bottomMargin = dp(14) })
-        panel.addView(label("Stáhněte nové APK a potvrďte instalaci v Androidu.", 15f, Color.WHITE))
+        panel.addView(label(tr("Stáhněte nové APK a potvrďte instalaci v Androidu."), 15f, Color.WHITE))
         if (notes.isNotBlank()) {
-            panel.addView(label("Co je nového", 17f, Color.WHITE, true).apply { setPadding(0, dp(14), 0, dp(6)) })
+            panel.addView(label(tr("Co je nového"), 17f, Color.WHITE, true).apply { setPadding(0, dp(14), 0, dp(6)) })
             panel.addView(label(notes.take(4000), 14f, 0xFFB8BBC3.toInt()))
         }
         fun action(title: String, color: Int, callback: () -> Unit) {
@@ -337,11 +432,11 @@ class MainActivity : AppCompatActivity() {
                 isFocusable = true; setOnClickListener { callback() }
             }, LinearLayout.LayoutParams(-1,-2).apply { topMargin = dp(10) })
         }
-        action("Stáhnout aktualizaci", 0xFFD71920.toInt()) {
+        action(tr("Stáhnout aktualizaci"), 0xFFD71920.toInt()) {
             try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))); dialog.dismiss() }
-            catch (_: Exception) { toast("Odkaz nelze otevřít") }
+            catch (_: Exception) { toast(tr("Odkaz nelze otevřít")) }
         }
-        action("Později", 0xFF262930.toInt()) { dialog.dismiss() }
+        action(tr("Později"), 0xFF262930.toInt()) { dialog.dismiss() }
         dialog.setView(ScrollView(this).apply { addView(panel) },0,0,0,0)
         dialog.show()
         dialog.window?.apply {
@@ -356,7 +451,7 @@ class MainActivity : AppCompatActivity() {
     }
     private fun checkUpdates(manual: Boolean) {
         if (!checkingUpdate.compareAndSet(false, true)) {
-            if (manual) toast("Kontrola aktualizací již probíhá")
+            if (manual) toast(tr("Kontrola aktualizací již probíhá"))
             return
         }
         Thread {
@@ -387,11 +482,11 @@ class MainActivity : AppCompatActivity() {
                     if (!isFinishing && !isDestroyed) {
                         if (newer && hasApk) {
                             showUpdateDialog(tag.removePrefix("v"), expected, notes)
-                        } else if (manual) toast(if (newer) "Nová verze zatím nemá instalační APK" else "Používáte nejnovější verzi ($currentVersion)")
+                        } else if (manual) toast(if (newer) tr("Nová verze zatím nemá instalační APK") else tr("Používáte nejnovější verzi") + " ($currentVersion)")
                     }
                 }
             } catch (_: Exception) {
-                if (manual) runOnUiThread { if (!isFinishing && !isDestroyed) toast("Aktualizaci nelze ověřit") }
+                if (manual) runOnUiThread { if (!isFinishing && !isDestroyed) toast(tr("Aktualizaci nelze ověřit")) }
             } finally { checkingUpdate.set(false) }
         }.start()
     }
