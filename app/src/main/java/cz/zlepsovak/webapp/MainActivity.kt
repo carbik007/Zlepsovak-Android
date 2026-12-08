@@ -61,7 +61,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var refresh: SwipeRefreshLayout
     private val updateRepo = "carbik007/Zlepsovak-Android"
     private val checkingUpdate = AtomicBoolean(false)
-    private val currentVersion: String by lazy { packageManager.getPackageInfo(packageName, 0).versionName ?: "1.3.5" }
+    private val currentVersion: String by lazy { packageManager.getPackageInfo(packageName, 0).versionName ?: "1.3.6" }
     private val base = "https://www.zlepsovak.cz"
     private val lang get() = prefs.getString("language", "cs") ?: "cs"
     private val home get() = "$base/$lang/"
