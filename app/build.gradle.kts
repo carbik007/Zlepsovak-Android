@@ -6,8 +6,8 @@ android {
         applicationId = "cz.zlepsovak.webapp"
         minSdk = 23
         targetSdk = 36
-        versionCode = 13
-        versionName = "1.3.8"
+        versionCode = 14
+        versionName = "1.3.9"
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 }

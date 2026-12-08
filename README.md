@@ -45,3 +45,10 @@ Vyžaduje Google Play Services a dostupný modul Google Code Scanner. Výsledek 
 ## 1.3.8
 - Odstraněn podnadpis Rychlé nástroje z menu ve všech jazycích.
 - Bezpečnostní nastavení 1.3.7 zachováno.
+
+## 1.3.9 – Security diagnostics
+- Zachovány bezpečnostní verze a funkce 1.3.8.
+- Workflow Gradle dependency graph ukládá skutečný build classpath, debug/release runtime a dostupný GitHub SBOM do artefaktu Zlepsovak-security-diagnostics.
+- SBOM může být opožděný nebo nedostupný; jeho stažení není podmínkou úspěchu. Dependabot a dependency submission zůstávají aktivní.
+- Porovnejte vybrané verze (za šipkou v Gradle reportu) s GitHub SBOM a konkrétními alerty. Diagnostika sama o sobě nezaručuje uzavření alertů.
+- Po úspěšném Android APK workflow publikujte tag v1.3.9.
