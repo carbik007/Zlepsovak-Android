@@ -354,7 +354,7 @@ class MainActivity : AppCompatActivity() {
         }
         action(panel,tr("Zrušit")) { dialog.dismiss() }
     }
-    private fun showFavorites() = panelDialog(tr("Oblíbené")) { panel, dialog ->
+    private fun showFavorites(): Unit = panelDialog(tr("Oblíbené")) { panel, dialog ->
         val f = favorites(); val urls = f.keys().asSequence().filter { isShop(it) }.toList()
         if(urls.isEmpty()) panel.addView(label(tr("Žádné oblíbené stránky")))
         urls.forEach { url ->
