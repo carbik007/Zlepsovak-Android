@@ -35,3 +35,9 @@ Vyžaduje Google Play Services a dostupný modul Google Code Scanner. Výsledek 
 ## 1.3.1
 - Nové červené kulaté tlačítko a tmavé členěné menu.
 - Ovládání push oznámení odstraněno z menu; existující Firebase integrace ponechána, nové odběry nelze zapnout z aplikace.
+
+## 1.3.7 – bezpečnostní aktualizace
+- Guava 33.7.2-jre a Protobuf 3.25.5 pro sestavovací classpath; zachováno Bouncy Castle 1.85, Netty 4.1.139.Final a JDOM 2.0.6.1.
+- Gradle 8.14.3, wrapper je součástí projektu. Použijte `./gradlew` nebo `gradlew.bat`.
+- Ověření: `gradlew.bat :app:lintDebug :app:assembleDebug` a `gradlew.bat buildEnvironment`. Zkontrolujte skutečně vybrané verze, zejména bcpg, Guava a Protobuf.
+- Po úspěšné kontrole publikujte tag v1.3.7 se stávajícím podpisovým klíčem.
