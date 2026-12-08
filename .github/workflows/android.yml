@@ -12,8 +12,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -22,14 +22,21 @@ jobs:
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           test -x "$SDKMANAGER"
           "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: '8.13'
       - name: Android Lint
         run: gradle :app:lintDebug --no-daemon
+      - name: Upload Lint report
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: Android-Lint-report
+          path: app/build/reports/lint-results-debug.*
+          if-no-files-found: warn
       - name: Build Debug APK
         run: gradle :app:assembleDebug --no-daemon
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: Zlepsovak-debug
           path: app/build/outputs/apk/debug/*.apk
@@ -61,7 +68,7 @@ jobs:
           EXPECTED="${GITHUB_REF_NAME#v}"
           echo "APK version: $ACTUAL; expected: $EXPECTED"
           test -n "$ACTUAL" && test "$ACTUAL" = "$EXPECTED"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: startsWith(github.ref, 'refs/tags/v')
         with:
           name: Zlepsovak-release
@@ -73,7 +80,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v5
         with:
           name: Zlepsovak-release
           path: release
