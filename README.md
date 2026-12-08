@@ -52,3 +52,9 @@ Vyžaduje Google Play Services a dostupný modul Google Code Scanner. Výsledek 
 - SBOM může být opožděný nebo nedostupný; jeho stažení není podmínkou úspěchu. Dependabot a dependency submission zůstávají aktivní.
 - Porovnejte vybrané verze (za šipkou v Gradle reportu) s GitHub SBOM a konkrétními alerty. Diagnostika sama o sobě nezaručuje uzavření alertů.
 - Po úspěšném Android APK workflow publikujte tag v1.3.9.
+
+## 1.3.10 – Security & Dependency Graph Fix
+- Extends existing build classpath rules to settings buildscript and Android test/lint configurations. No production runtime dependency changes.
+- Adds full app configuration dependency report to the existing GitHub diagnostic artifact.
+- Keeps Gradle 8.14.3 and dependency submission enabled. GitHub may still report dependencies from its own injected plugin or other snapshots; compare the new reports before dismissing any alerts.
+- Validate with lintDebug, assembleDebug and dependency graph workflow before tagging v1.3.10.

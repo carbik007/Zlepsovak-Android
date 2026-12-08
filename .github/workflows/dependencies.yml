@@ -25,6 +25,7 @@ jobs:
           bash ./gradlew --no-daemon --console=plain buildEnvironment :app:buildEnvironment | tee security-reports/build-classpath.txt
           bash ./gradlew --no-daemon --console=plain :app:dependencies --configuration releaseRuntimeClasspath | tee security-reports/release-runtime.txt
           bash ./gradlew --no-daemon --console=plain :app:dependencies --configuration debugRuntimeClasspath | tee security-reports/debug-runtime.txt
+          bash ./gradlew --no-daemon --console=plain :app:dependencies | tee security-reports/all-app-configurations.txt
       - uses: gradle/actions/dependency-submission@v5
         with:
           gradle-version: '8.14.3'
