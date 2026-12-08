@@ -12,7 +12,6 @@ import android.app.AlertDialog
 import android.app.DownloadManager
 import android.content.Context
 import android.os.Environment
-import android.widget.EditText
 import android.webkit.CookieManager
 import android.webkit.URLUtil
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
@@ -23,6 +22,8 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import org.json.JSONObject
 import java.net.URL
+import java.net.HttpURLConnection
+import java.util.concurrent.atomic.AtomicBoolean
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.Gravity
@@ -60,6 +61,9 @@ class MainActivity : AppCompatActivity() {
     private var closing = false
     private val prefs by lazy { getSharedPreferences("shop", MODE_PRIVATE) }
     private lateinit var refresh: SwipeRefreshLayout
+    private val updateRepo = "carbik007/Zlepsovak-Android"
+    private val checkingUpdate = AtomicBoolean(false)
+    private val currentVersion: String by lazy { packageManager.getPackageInfo(packageName, 0).versionName ?: "1.3.3" }
     private val home = "https://www.zlepsovak.cz"
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -254,7 +258,7 @@ class MainActivity : AppCompatActivity() {
         item("⚙", "Nastavení", "Přizpůsobit aplikaci") { settingsDialog() }
         val scroll = ScrollView(this).apply { isFillViewport = false; addView(list) }
         panel.addView(scroll, LinearLayout.LayoutParams(-1,0,1f))
-        panel.addView(TextView(this).apply { text = "Zlepsovak.cz  •  1.3.1"; textSize = 11f; gravity = Gravity.CENTER; setTextColor(0xFFB8BBC3.toInt()); setPadding(0,dp(10),0,0) })
+        panel.addView(TextView(this).apply { text = "Zlepsovak.cz  •  $currentVersion"; textSize = 11f; gravity = Gravity.CENTER; setTextColor(0xFFB8BBC3.toInt()); setPadding(0,dp(10),0,0) })
         dialog.setView(panel,0,0,0,0)
         dialog.show()
         dialog.window?.apply {
@@ -296,23 +300,91 @@ class MainActivity : AppCompatActivity() {
         val labels = arrayOf("Zobrazovat systémové lišty", "Zapamatovat poslední stránku", "Automaticky kontrolovat aktualizace")
         val keys = arrayOf("bars", "resume", "updates")
         val values = BooleanArray(3) { prefs.getBoolean(keys[it], it != 0) }
-        AlertDialog.Builder(this).setTitle("Nastavení").setMultiChoiceItems(labels, values) { _, i, checked -> values[i] = checked }
+        AlertDialog.Builder(this).setTitle("Nastavení • $currentVersion").setMultiChoiceItems(labels, values) { _, i, checked -> values[i] = checked }
             .setPositiveButton("Uložit") { _, _ -> keys.forEachIndexed { i,k -> prefs.edit().putBoolean(k,values[i]).apply() }; hideBars(); ViewCompat.requestApplyInsets(web.rootView) }
-            .setNeutralButton("GitHub") { _, _ -> val input = EditText(this).apply { hint = "vlastník/repozitář"; setText(prefs.getString("repo", "")) }; AlertDialog.Builder(this).setTitle("GitHub repozitář").setView(input).setPositiveButton("Uložit") { _, _ -> prefs.edit().putString("repo", input.text.toString().trim()).apply() }.show() }
             .setNegativeButton("Zrušit", null).show()
     }
+    private fun showUpdateDialog(latest: String, url: String) {
+        val dialog = AlertDialog.Builder(this).create()
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(0xFF17191D.toInt(), 24)
+            setPadding(dp(20), dp(20), dp(20), dp(20))
+        }
+        fun label(value: String, size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
+            text = value; textSize = size; setTextColor(color)
+            if (bold) setTypeface(null, Typeface.BOLD)
+        }
+        val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        header.addView(label("↓", 28f, Color.WHITE, true).apply { gravity = Gravity.CENTER; background = rounded(0xFFD71920.toInt(), 12) }, LinearLayout.LayoutParams(dp(48), dp(48)))
+        header.addView(label("Dostupná aktualizace", 21f, Color.WHITE, true).apply { setPadding(dp(12),0,0,0) }, LinearLayout.LayoutParams(0,-2,1f))
+        panel.addView(header)
+        val versions = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = rounded(0xFF262930.toInt(), 14); setPadding(dp(16),dp(14),dp(16),dp(14)) }
+        versions.addView(label("Nainstalovaná verze: $currentVersion", 16f, 0xFFB8BBC3.toInt()))
+        versions.addView(label("Nová verze: $latest", 21f, 0xFF65D990.toInt(), true))
+        panel.addView(versions, LinearLayout.LayoutParams(-1,-2).apply { topMargin = dp(18); bottomMargin = dp(14) })
+        panel.addView(label("Stáhněte nové APK a potvrďte instalaci v Androidu.", 15f, Color.WHITE))
+        fun action(title: String, color: Int, callback: () -> Unit) {
+            panel.addView(label(title, 16f, Color.WHITE, true).apply {
+                gravity = Gravity.CENTER; minimumHeight = dp(52); setPadding(dp(8),dp(8),dp(8),dp(8))
+                background = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), rounded(color, 14), null)
+                isFocusable = true; setOnClickListener { callback() }
+            }, LinearLayout.LayoutParams(-1,-2).apply { topMargin = dp(10) })
+        }
+        action("Stáhnout aktualizaci", 0xFFD71920.toInt()) {
+            try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))); dialog.dismiss() }
+            catch (_: Exception) { toast("Odkaz nelze otevřít") }
+        }
+        action("Později", 0xFF262930.toInt()) { dialog.dismiss() }
+        dialog.setView(ScrollView(this).apply { addView(panel) },0,0,0,0)
+        dialog.show()
+        dialog.window?.apply {
+            setBackgroundDrawableResource(android.R.color.transparent)
+            setLayout(minOf(resources.displayMetrics.widthPixels - dp(24), dp(460)), -2)
+            setDimAmount(0.65f)
+        }
+    }
+    private fun versionParts(value: String): List<Int>? {
+        val match = Regex("""^v?(\d+)\.(\d+)\.(\d+)$""").matchEntire(value.trim()) ?: return null
+        return match.groupValues.drop(1).map { it.toIntOrNull() ?: return null }
+    }
     private fun checkUpdates(manual: Boolean) {
-        val repo = prefs.getString("repo", "") ?: ""
-        if (!repo.matches(Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+"))) { if(manual) toast("Nejdříve nastav GitHub repozitář"); return }
+        if (!checkingUpdate.compareAndSet(false, true)) {
+            if (manual) toast("Kontrola aktualizací již probíhá")
+            return
+        }
         Thread {
             try {
-                val connection = URL("https://api.github.com/repos/$repo/releases/latest").openConnection().apply { connectTimeout = 8000; readTimeout = 8000 }
-                val data = JSONObject(connection.getInputStream().bufferedReader().use { it.readText() })
-                val tag = data.getString("tag_name").removePrefix("v")
-                val parts = tag.split('.').map { it.toIntOrNull() ?: 0 }
-                val newer = (parts.getOrElse(0){0} * 1000000 + parts.getOrElse(1){0} * 1000 + parts.getOrElse(2){0}) > 1003001
-                runOnUiThread { if (!isFinishing && !isDestroyed) { if(newer) AlertDialog.Builder(this).setTitle("Nová verze $tag").setPositiveButton("GitHub") { _, _ -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/$repo/releases/latest"))) }.setNegativeButton("Později", null).show() else if(manual) toast("Aplikace je aktuální") } }
-            } catch (_: Exception) { if(manual) runOnUiThread { toast("Aktualizaci nelze ověřit") } }
+                val connection = URL("https://api.github.com/repos/$updateRepo/releases/latest").openConnection() as HttpURLConnection
+                val data = try {
+                    connection.connectTimeout = 8000
+                    connection.readTimeout = 8000
+                    connection.setRequestProperty("Accept", "application/vnd.github+json")
+                    connection.setRequestProperty("User-Agent", "Zlepsovak-Android/$currentVersion")
+                    check(connection.responseCode == 200)
+                    JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+                } finally { connection.disconnect() }
+                val tag = data.getString("tag_name")
+                val latest = versionParts(tag) ?: error("Invalid release version")
+                val current = versionParts(currentVersion) ?: error("Invalid app version")
+                val comparison = latest.indices.firstOrNull { latest[it] != current[it] }
+                val newer = comparison != null && latest[comparison] > current[comparison]
+                val assets = data.optJSONArray("assets")
+                val expected = "https://github.com/$updateRepo/releases/download/$tag/Zlepsovak.apk"
+                val hasApk = assets != null && (0 until assets.length()).any { i ->
+                    val asset = assets.optJSONObject(i)
+                    asset?.optString("name") == "Zlepsovak.apk" && asset?.optString("browser_download_url") == expected
+                }
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
+                        if (newer && hasApk) {
+                            showUpdateDialog(tag.removePrefix("v"), expected)
+                        } else if (manual) toast(if (newer) "Nová verze zatím nemá instalační APK" else "Aplikace je aktuální ($currentVersion)")
+                    }
+                }
+            } catch (_: Exception) {
+                if (manual) runOnUiThread { if (!isFinishing && !isDestroyed) toast("Aktualizaci nelze ověřit") }
+            } finally { checkingUpdate.set(false) }
         }.start()
     }
     private fun hideBars() {
